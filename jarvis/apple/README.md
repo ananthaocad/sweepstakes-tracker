@@ -7,7 +7,27 @@ These are native SwiftUI versions of the Jarvis screen watcher. They use the sam
 | **Mac** (macOS 14+) | A menu bar app plus a window. It captures the main display with ScreenCaptureKit and hides its own windows from the capture. |
 | **iPhone / iPad** (iOS 17+) | iOS doesn't let apps capture the screen silently. Jarvis uses a **screen broadcast extension**: you tap Start Broadcast, and Jarvis watches your whole screen across all apps until you stop it. A red indicator shows while it runs. |
 
-## Install (on your Mac)
+## Install on iPhone / iPad for free (no Mac, no $99)
+
+GitHub builds the app for you. You install it with **SideStore**, a free sideloading app that signs it with your normal Apple ID.
+
+**1. Download the app file.** Go to the repo's **Actions** tab, open the latest green **Jarvis apps** run, and download **Jarvis-iOS** (a zip containing `Jarvis.ipa`). Unzip it and save `Jarvis.ipa` to the Files app on your phone (via iCloud Drive, AirDrop, or by downloading it in Safari on the phone while signed in to GitHub).
+
+**2. Set up SideStore (one time, needs a computer for ~15 min).** Follow the official guide at **sidestore.io**: it uses a Windows PC, Mac or Linux machine once to install SideStore and create a pairing file. After that, SideStore works on the phone by itself.
+
+**3. Install Jarvis.** Open SideStore → **My Apps** → **+** → pick `Jarvis.ipa`. Sign in with your Apple ID when asked (SideStore talks to Apple directly).
+
+**4. Turn on Developer Mode.** **Settings › Privacy & Security › Developer Mode** (the phone restarts). Then open Jarvis.
+
+**Free Apple ID limits:**
+- Apps last 7 days. SideStore refreshes them in the background, or you can tap **Refresh All** in SideStore.
+- You can have 3 sideloaded apps at once. Jarvis counts as 2, the app plus its screen-watching extension.
+
+Do the same on your iPad: the IPA works on both.
+
+AltStore (altstore.io) works the same way if you prefer it, but it needs your computer on the same Wi-Fi each time it refreshes the app.
+
+## Install with Xcode (if you have a Mac)
 
 You need **Xcode 15 or later** and an Apple ID. A free account works for your own devices, but apps installed that way expire after 7 days and have to be run again from Xcode.
 
@@ -37,7 +57,7 @@ Then in Xcode:
 - **Privacy:** every frame Jarvis sends goes to the Anthropic API. Stop it before you open banking, passwords or private messages.
 - **Cost:** frames are only sent when the screen changes, at most once per interval (default 15s). To spend less, raise the interval or the change sensitivity.
 - **iOS limits:** watching stops when the device locks, and iOS ends the broadcast if the extension goes over its ~50 MB memory limit. Jarvis downsizes frames to stay well under it.
-- **App Groups:** the iPhone app and its broadcast extension share settings through an App Group. If Xcode says your Personal Team can't use App Groups, you'll need the paid Apple Developer Program ($99/yr), which also removes the 7-day expiry.
+- **App Groups:** the iPhone app and its broadcast extension share settings through an App Group. SideStore renames it for your Apple ID, and Jarvis picks up the new name automatically.
 - **Model:** `claude-opus-5-5` at low effort, with the server-side refusal fallback turned on. Effort can be changed in Settings.
 
 ## Layout

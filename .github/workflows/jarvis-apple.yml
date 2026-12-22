@@ -60,6 +60,20 @@ jobs:
           (cd ipa && zip -qry ../Jarvis.ipa Payload)
           ls -lh Jarvis.ipa
 
+      - name: Inspect IPA
+        run: |
+          APP=ipa/Payload/Jarvis.app
+          EXT=$APP/PlugIns/JarvisBroadcast.appex
+          for p in "$APP/Info.plist" "$EXT/Info.plist"; do
+            echo "== $p"
+            for k in CFBundleIdentifier CFBundleVersion JarvisAppGroup ALTAppGroups MinimumOSVersion UIDeviceFamily NSExtension; do
+              printf '%s: ' "$k"; /usr/libexec/PlistBuddy -c "Print :$k" "$p" 2>/dev/null | tr -s ' \n' ' '; echo
+            done
+          done
+          echo "== entitlements"; codesign -d --entitlements - --xml "$APP" | plutil -p -
+          codesign -d --entitlements - --xml "$EXT" | plutil -p -
+          test -f "$APP/Assets.car" && echo "icon catalog: present"
+
       - name: Build Mac app
         run: |
           xcodebuild -project Jarvis.xcodeproj -scheme JarvisMac -configuration Release \
