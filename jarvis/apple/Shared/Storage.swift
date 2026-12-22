@@ -4,7 +4,13 @@ import Security
 /// The App Group shared by the iOS app and its screen-broadcast extension.
 enum AppGroup {
     static var id: String {
-        Bundle.main.object(forInfoDictionaryKey: "JarvisAppGroup") as? String ?? "group.jarvis"
+        // Sideloading tools (SideStore / AltStore) re-sign the app under your free Apple ID and
+        // rename its App Group; they write the new name into ALTAppGroups in Info.plist.
+        if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
+           let first = groups.first(where: { !$0.contains("$(") }) {
+            return first
+        }
+        return Bundle.main.object(forInfoDictionaryKey: "JarvisAppGroup") as? String ?? "group.jarvis"
     }
 
     #if os(iOS)
@@ -69,12 +75,28 @@ enum Keychain {
 
     static func save(_ key: String) {
         SecItemDelete(baseQuery() as CFDictionary)
-        guard !key.isEmpty else { return }
+        guard !key.isEmpty else {
+            AppGroup.defaults.removeObject(forKey: fallbackKey)
+            return
+        }
         var q = baseQuery()
         q[kSecValueData as String] = Data(key.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(q as CFDictionary, nil)
+        let status = SecItemAdd(q as CFDictionary, nil)
+        #if os(iOS)
+        // Some re-signed (sideloaded) builds can't use the shared keychain group. Fall back to
+        // the App Group's storage so the broadcast extension can still read the key.
+        if status == errSecSuccess {
+            AppGroup.defaults.removeObject(forKey: fallbackKey)
+        } else {
+            AppGroup.defaults.set(key, forKey: fallbackKey)
+        }
+        #else
+        _ = status
+        #endif
     }
+
+    private static let fallbackKey = "apiKeyFallback"
 
     static func load() -> String? {
         var q = baseQuery()
@@ -82,7 +104,13 @@ enum Keychain {
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: AnyObject?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
-              let data = out as? Data else { return nil }
+              let data = out as? Data else {
+            #if os(iOS)
+            return AppGroup.defaults.string(forKey: fallbackKey)
+            #else
+            return nil
+            #endif
+        }
         return String(data: data, encoding: .utf8)
     }
 }
