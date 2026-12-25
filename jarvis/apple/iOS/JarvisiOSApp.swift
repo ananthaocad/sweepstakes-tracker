@@ -7,6 +7,9 @@ import UserNotifications
 struct JarvisiOSApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        // Re-save an existing key so it also lands in the App Group's shared storage,
+        // where the screen-watching extension can always read it.
+        if let key = Keychain.load(), !key.isEmpty { Keychain.save(key) }
     }
 
     var body: some Scene {

@@ -58,9 +58,12 @@ struct WatchSettings: Codable, Equatable {
     }
 }
 
-/// API key lives in the Keychain. On iOS it uses the App Group as the access group so the
-/// broadcast extension can read it.
+/// API key storage. It goes in the Keychain, and on iOS also in the App Group's shared storage:
+/// sideloaded builds (re-signed by iloader / SideStore) don't always let the broadcast extension
+/// read the shared keychain group, but the App Group storage reliably works for both.
 enum Keychain {
+    private static let fallbackKey = "apiKeyFallback"
+
     private static func baseQuery() -> [String: Any] {
         var q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -75,43 +78,51 @@ enum Keychain {
 
     static func save(_ key: String) {
         SecItemDelete(baseQuery() as CFDictionary)
-        guard !key.isEmpty else {
-            AppGroup.defaults.removeObject(forKey: fallbackKey)
-            return
-        }
-        var q = baseQuery()
-        q[kSecValueData as String] = Data(key.utf8)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        let status = SecItemAdd(q as CFDictionary, nil)
         #if os(iOS)
-        // Some re-signed (sideloaded) builds can't use the shared keychain group. Fall back to
-        // the App Group's storage so the broadcast extension can still read the key.
-        if status == errSecSuccess {
+        if key.isEmpty {
             AppGroup.defaults.removeObject(forKey: fallbackKey)
         } else {
             AppGroup.defaults.set(key, forKey: fallbackKey)
         }
-        #else
-        _ = status
         #endif
+        guard !key.isEmpty else { return }
+        var q = baseQuery()
+        q[kSecValueData as String] = Data(key.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(q as CFDictionary, nil)
     }
 
-    private static let fallbackKey = "apiKeyFallback"
-
     static func load() -> String? {
+        if let key = keychainValue(), !key.isEmpty { return key }
+        #if os(iOS)
+        if let key = AppGroup.defaults.string(forKey: fallbackKey), !key.isEmpty { return key }
+        #endif
+        return nil
+    }
+
+    private static func keychainValue() -> String? {
         var q = baseQuery()
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: AnyObject?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
-              let data = out as? Data else {
-            #if os(iOS)
-            return AppGroup.defaults.string(forKey: fallbackKey)
-            #else
-            return nil
-            #endif
-        }
+              let data = out as? Data else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+
+    /// Short technical detail to show when the key can't be found, to help troubleshooting.
+    static func diagnostics() -> String {
+        var q = baseQuery()
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        let status = SecItemCopyMatching(q as CFDictionary, nil)
+        #if os(iOS)
+        let shared = UserDefaults(suiteName: AppGroup.id) != nil
+            && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id) != nil
+        let stored = AppGroup.defaults.string(forKey: fallbackKey)?.isEmpty == false
+        return "keychain \(status), group \(AppGroup.id) \(shared ? "ok" : "unavailable"), shared copy \(stored ? "yes" : "no")"
+        #else
+        return "keychain \(status)"
+        #endif
     }
 }
 

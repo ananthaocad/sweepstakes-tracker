@@ -13,7 +13,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         let settings = WatchSettings.load()
         guard let key = Keychain.load(), !key.isEmpty else {
-            return stop("Open Jarvis and add your Anthropic API key in Settings first.")
+            return stop("Open Jarvis and add your Anthropic API key in Settings first. [\(Keychain.diagnostics())]")
         }
         guard !settings.watch.trimmingCharacters(in: .whitespaces).isEmpty else {
             return stop("Open Jarvis and tell it what to watch for first.")
